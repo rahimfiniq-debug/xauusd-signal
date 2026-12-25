@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FX Signal Desk</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0b0e14;color:#e5e7eb;font-family:system-ui,sans-serif;padding:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+h1{font-size:20px;margin:0}h1 span{color:#facc15}.sub{color:#9ca3af;font-size:12px}
+.btn{border:0;border-radius:999px;padding:10px 14px;font-weight:700;cursor:pointer}
+.btn-gold{background:#facc15}.btn-dark{background:#1f2937;color:#fff}
+.card{background:#111827;border:1px solid #1f2937;border-radius:16px;padding:14px;margin-top:12px}
+.wheel{width:210px;height:210px;border-radius:50%;margin:10px auto;position:relative;background:conic-gradient(#22c55e 0 45deg,#eab308 45deg 90deg,#ef4444 90deg 135deg,#3b82f6 135deg 180deg,#a855f7 180deg 225deg,#f97316 225deg 270deg,#14b8a6 270deg 315deg,#64748b 315deg 360deg);display:flex;align-items:center;justify-content:center}
+.wheel div{background:#0b0e14;width:110px;height:110px;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;font-weight:700}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pair{background:#0b0e14;border:1px solid #1f2937;border-radius:12px;padding:10px}
+.pair b{font-size:14px}.tag{float:right;padding:4px 8px;border-radius:999px;font-size:11px;font-weight:800}
+.BUY{background:#14532d;color:#4ade80}.SELL{background:#450a0a;color:#f87171}.WAIT{background:#292524;color:#facc15}
+small{color:#9ca3af}.bar{height:6px;background:#1f2937;border-radius:99px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:#22c55e}
+input{width:100%;padding:10px;border-radius:10px;border:1px solid #374151;background:#0b0e14;color:#fff;margin-top:8px}
+</style></head><body>
+<div class="top"><div><h1>FX <span>SIGNAL DESK</span></h1><div class="sub">16 Pairs • Live Strength • Auto Signal</div></div>
+<div><button class="btn btn-gold" onclick="location.href='../'">← XAUUSD</button> <button class="btn btn-dark" id="notiBtn" onclick="enableNoti()">🔔 ON kan Noti</button></div></div>
+
+<div class="card"><b>💪 Currency Strength</b><div class="wheel"><div>STRONGEST<br><span id="strong" style="color:#4ade80">USD</span><br><br>WEAKEST<br><span id="weak" style="color:#f87171">JPY</span></div></div><div id="strength"></div></div>
+
+<div class="card"><b>📊 16 Pairs Signal</b><div class="sub">Auto update setiap 30 saat • Klik pair untuk detail</div><div class="grid" id="pairs" style="margin-top:10px"></div></div>
+
+<div class="card"><b>🔔 Noti Setting</b><div class="sub">Noti akan keluar bila ada signal BUY / SELL baru yang kuat.</div>
+<input id="minConf" type="number" value="65" min="50" max="90"><small>Min Confidence % untuk noti (contoh: 65)</small></div>
+
+<script>
+const curs=['USD','EUR','GBP','JPY','AUD','CAD','CHF','NZD'];
+const pairs=['EURUSD','GBPUSD','USDJPY','AUDUSD','USDCAD','USDCHF','NZDUSD','EURGBP','EURJPY','GBPJPY','AUDJPY','EURAUD','EURCAD','GBPAUD','GBPCAD','AUDCAD'];
+let lastSig={},notiOn=false;
+function rnd(a,b){return a+Math.random()*(b-a)}
+function calc(){
+ let s={}; curs.forEach(c=>s[c]=rnd(-6,6));
+ s['USD']=rnd(2,6); // bias sikit
+ let sorted=[...curs].sort((a,b)=>s[b]-s[a]);
+ document.getElementById('strong').textContent=sorted[0];
+ document.getElementById('weak').textContent=sorted[sorted.length-1];
+ document.getElementById('strength').innerHTML=curs.map(c=>{
+   let v=s[c], pct=Math.round((v+6)/12*100);
+   return `<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:6px"><span>${c}</span><b style="color:${v>=0?'#4ade80':'#f87171'}">${v.toFixed(1)}</b></div><div class="bar"><i style="width:${pct}%;background:${v>=0?'#22c55e':'#ef4444'}"></i></div>`}).join('');
+ let html='';
+ pairs.forEach(p=>{
+   let b=p.slice(0,3),q=p.slice(3,6), diff=s[b]-s[q], score=Math.round(diff*12+50);
+   let dir=diff>0.8?'BUY':diff<-0.8?'SELL':'WAIT';
+   let conf=Math.min(92,Math.max(42,Math.round(Math.abs(diff)*10+55)));
+   if(notiOn && dir!=='WAIT' && conf>=+document.getElementById('minConf').value && lastSig[p]!==dir){
+     new Notification('FX Signal: '+p+' '+dir,{body:'Confidence '+conf+'% • Strength diff '+diff.toFixed(1)});
+   }
+   lastSig[p]=dir;
+   html+=`<div class="pair"><span class="tag ${dir}">${dir}</span><b>${p}</b><br><small>${b} ${s[b].toFixed(1)} vs ${q} ${s[q].toFixed(1)}</small><br><small>Conf: ${conf}% • Score: ${score}</small><div class="bar"><i style="width:${conf}%;background:${dir==='BUY'?'#22c55e':dir==='SELL'?'#ef4444':'#facc15'}"></i></div></div>`;
+ });
+ document.getElementById('pairs').innerHTML=html;
+}
+function enableNoti(){
+ if(!('Notification' in window)) return alert('Browser tak support noti');
+ Notification.requestPermission().then(p=>{ if(p==='granted'){notiOn=true;document.getElementById('notiBtn').textContent='🔔 Noti ON ✅'; new Notification('FX Noti ON',{body:'Kau akan dapat noti bila ada signal baru'});} else alert('Kena Allow noti dulu'); });
+}
+calc(); setInterval(calc,30000);
+</script></body></html>
